@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Space Shooter: Shop Edition</title>
+    <style>
+        body {
+            margin: 0;
+            background-color: #050505;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            color: white;
+            font-family: 'Segoe UI', sans-serif;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        /* Layar Utama / Menu */
+        .screen {
+            position: absolute;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle, #001f3f, #000);
+            z-index: 200;
+        }
+
+        #game-container {
+            position: relative;
+            width: 95vw;
+            height: 65vh;
+            background: #000;
+            border: 3px solid #00d4ff;
+            border-radius: 10px;
+            overflow: hidden;
+            display: none; /* Sembunyi sebelum Play */
+        }
+
+        /* UI Styling */
+        h1 { color: #00d4ff; text-shadow: 0 0 10px #00d4ff; margin-bottom: 50px; }
+        .menu-btn {
+            width: 200px;
+            padding: 15px;
+            margin: 10px;
+            background: rgba(0, 212, 255, 0.2);
+            border: 2px solid #00d4ff;
+            color: white;
+            font-size: 20px;
+            font-weight: bold;
+            border-radius: 30px;
+            text-align: center;
+        }
+
+        /* Shop Styling */
+        #shop-screen { display: none; }
+        .shop-item {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            margin: 10px;
+            border-radius: 10px;
+            width: 80%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 5px solid yellow;
+        }
+
+        /* In-Game UI */
+        #ui-layer {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+        }
+        .stat { background: rgba(0,0,0,0.7); padding: 5px 10px; border-radius: 10px; border: 1px solid #00d4ff; font-size: 14px;}
+
+        /* Game Elements */
+        #player {
+            position: absolute; bottom: 20px; width: 40px; height: 40px;
+            background: #00d4ff; clip-path: polygon(50% 0%, 20% 100%, 50% 80%, 80% 100%);
+        }
+        .bullet { position: absolute; width: 4px; height: 15px; background: yellow; border-radius: 2px; }
+        .enemy { position: absolute; width: 35px; height: 35px; background: #ff0055; clip-path: polygon(20% 0%, 80% 0%, 100% 100%, 0% 100%); }
+
+        /* Controls */
+        #controls { display: none; width: 95vw; justify-content: space-around; margin-top: 20px; }
+        .ctrl-btn { width: 70px; height: 70px; background: rgba(255,255,255,0.1); border: 2px solid #00d4ff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+    </style>
+</head>
+<body>
+
+    <div id="main-menu" class="screen">
+        <h1>GALAXY WARS</h1>
+        <div class="menu-btn" onclick="startGame()">PLAY</div>
+        <div class="menu-btn" onclick="openShop()">SHOP</div>
+        <div style="margin-top: 20px;">Koin: <span id="menu-coins">0</span></div>
+    </div>
+
+    <div id="shop-screen" class="screen">
+        <h1>SPACE SHOP</h1>
+        <div style="margin-bottom: 20px;">Koin Kamu: <span id="shop-coins">0</span></div>
+        
+        <div class="shop-item">
+            <div>Double Shot<br><small>Tembak 2 Peluru</small></div>
+            <div class="menu-btn" style="width: 80px; font-size: 14px;" id="buy-double" onclick="buyUpgrade('double', 100)">100 Koin</div>
+        </div>
+
+        <div class="shop-item">
+            <div>Triple Shot<br><small>Tembak 3 Peluru</small></div>
+            <div class="menu-btn" style="width: 80px; font-size: 14px;" id="buy-triple" onclick="buyUpgrade('triple', 300)">300 Koin</div>
+        </div>
+
+        <div class="menu-btn" onclick="closeShop()">KEMBALI</div>
+    </div>
+
+    <div id="game-container">
+        <div id="ui-layer">
+            <div class="stat">Skor: <span id="score">0</span></div>
+            <div class="stat">Koin: <span id="coins">0</span></div>
+        </div>
+        <div id="player"></div>
+    </div>
+
+    <div id="controls">
+        <div class="ctrl-btn" id="l-btn">◀</div>
+        <div class="ctrl-btn" style="width: 90px; background: rgba(0,212,255,0.3);" id="f-btn">FIRE</div>
+        <div class="ctrl-btn" id="r-btn">▶</div>
+    </div>
+
+    <script>
+        let score = 0;
+        let coins = parseInt(localStorage.getItem('coins')) || 0;
+        let ownedUpgrades = JSON.parse(localStorage.getItem('upgrades')) || ['single'];
+        let currentWeapon = 'single';
+        let gameActive = false;
+        let playerX = 0;
+
+        // UI Updates
+        function updateUI() {
+            document.getElementById('menu-coins').innerText = coins;
+            document.getElementById('shop-coins').innerText = coins;
+            document.getElementById('coins').innerText = coins;
+            
+            if(ownedUpgrades.includes('double')) document.getElementById('buy-double').innerText = "MILIK";
+            if(ownedUpgrades.includes('triple')) document.getElementById('buy-triple').innerText = "MILIK";
+        }
+        updateUI();
+
+        // Fungsi Menu
+        function startGame() {
+            document.getElementById('main-menu').style.display = 'none';
+            document.getElementById('game-container').style.display = 'block';
+            document.getElementById('controls').style.display = 'flex';
+            
+            // Set senjata terkuat yang dimiliki
+            if(ownedUpgrades.includes('triple')) currentWeapon = 'triple';
+            else if(ownedUpgrades.includes('double')) currentWeapon = 'double';
+            
+            score = 0;
+            gameActive = true;
+            resetPlayer();
+            gameLoop();
+        }
+
+        function openShop() {
+            document.getElementById('main-menu').style.display = 'none';
+            document.getElementById('shop-screen').style.display = 'flex';
+            updateUI();
+        }
+
+        function closeShop() {
+            document.getElementById('shop-screen').style.display = 'none';
+            document.getElementById('main-menu').style.display = 'flex';
+        }
+
+        function buyUpgrade(type, price) {
+            if (coins >= price && !ownedUpgrades.includes(type)) {
+                coins -= price;
+                ownedUpgrades.push(type);
+                localStorage.setItem('coins', coins);
+                localStorage.setItem('upgrades', JSON.stringify(ownedUpgrades));
+                updateUI();
+                alert("Upgrade Berhasil Dibeli!");
+            } else if (ownedUpgrades.includes(type)) {
+                alert("Sudah punya!");
+            } else {
+                alert("Koin tidak cukup!");
+            }
+        }
+
+        // Logika Game
+        const container = document.getElementById('game-container');
+        const player = document.getElementById('player');
+
+        function resetPlayer() {
+            playerX = (container.offsetWidth / 2) - 20;
+            player.style.left = playerX + 'px';
+        }
+
+        function move(dir) {
+            if(dir === 'l' && playerX > 5) playerX -= 25;
+            if(dir === 'r' && playerX < container.offsetWidth - 45) playerX += 25;
+            player.style.left = playerX + 'px';
+        }
+
+        document.getElementById('l-btn').ontouchstart = (e) => { e.preventDefault(); move('l'); };
+        document.getElementById('r-btn').ontouchstart = (e) => { e.preventDefault(); move('r'); };
+        document.getElementById('f-btn').ontouchstart = (e) => { e.preventDefault(); shoot(); };
+
+        function shoot() {
+            if(!gameActive) return;
+            let center = playerX + 20;
+            if(currentWeapon === 'single') createBullet(center - 2);
+            if(currentWeapon === 'double') { createBullet(center-10); createBullet(center+10); }
+            if(currentWeapon === 'triple') { createBullet(center-15); createBullet(center); createBullet(center+15); }
+        }
+
+        function createBullet(x) {
+            const b = document.createElement('div');
+            b.className = 'bullet';
+            b.style.left = x + 'px';
+            b.style.bottom = '60px';
+            container.appendChild(b);
+            
+            let moveB = setInterval(() => {
+                let bottom = parseInt(b.style.bottom);
+                if(bottom > container.offsetHeight || !gameActive) { clearInterval(moveB); b.remove(); }
+                else {
+                    b.style.bottom = (bottom + 10) + 'px';
+                    document.querySelectorAll('.enemy').forEach(en => {
+                        if(isColliding(b, en)) {
+                            en.remove(); b.remove(); clearInterval(moveB);
+                            score += 10;
+                            if(score % 50 === 0) { // Setiap 50 poin dapat 1 koin
+                                coins += 1;
+                                localStorage.setItem('coins', coins);
+                            }
+                            document.getElementById('score').innerText = score;
+                            document.getElementById('coins').innerText = coins;
+                        }
+                    });
+                }
+            }, 20);
+        }
+
+        function spawnEnemy() {
+            if(!gameActive) return;
+            const en = document.createElement('div');
+            en.className = 'enemy';
+            en.style.left = Math.random() * (container.offsetWidth - 35) + 'px';
+            en.style.top = '0px';
+            container.appendChild(en);
+
+            let moveEn = setInterval(() => {
+                let top = parseInt(en.style.top);
+                if(top > container.offsetHeight) { clearInterval(moveEn); en.remove(); }
+                else if(isColliding(en, player)) { gameOver(); }
+                else { en.style.top = (top + 4) + 'px'; }
+                if(!gameActive) { clearInterval(moveEn); en.remove(); }
+            }, 30);
+        }
+
+        function isColliding(a, b) {
+            let r1 = a.getBoundingClientRect();
+            let r2 = b.getBoundingClientRect();
+            return !(r1.top > r2.bottom || r1.bottom < r2.top || r1.right < r2.left || r1.left > r2.right);
+        }
+
+        function gameOver() {
+            gameActive = false;
+            alert("GAME OVER! Skor: " + score);
+            location.reload();
+        }
+
+        function gameLoop() {
+            if(gameActive) {
+                spawnEnemy();
+                setTimeout(gameLoop, 1000);
+            }
+        }
+
+    </script>
+</body>
+</html>
